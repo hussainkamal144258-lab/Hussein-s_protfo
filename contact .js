@@ -1,6 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { 
-    getFirestore, collection, addDoc, serverTimestamp 
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -16,62 +19,55 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-console.log("-> Contact script loaded successfully!");
-
 document.addEventListener("DOMContentLoaded", () => {
     const contactForm = document.querySelector(".contact-form");
-    
-    if (!contactForm) {
-        console.error("-> ERROR: Could not find any element with class '.contact-form'!");
-        return;
-    }
-    
-    console.log("-> Contact form found! Attaching submit listener...");
+    if (!contactForm) return;
 
-    contactForm.addEventListener("submit", async (e) => {
-        e.preventDefault(); 
-        console.log("-> Submit button clicked, prevented default refresh.");
+    contactForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
 
-        const inputs = contactForm.querySelectorAll("input, textarea");
-        let name = "";
-        let email = "";
-        let message = "";
-
-        inputs.forEach(input => {
-            const type = input.type;
-            const placeholder = (input.placeholder || "").toLowerCase();
-            
-            if (type === "text" || placeholder.includes("name")) {
-                name = input.value.trim();
-            } else if (type === "email" || placeholder.includes("email")) {
-                email = input.value.trim();
-            } else if (input.tagName === "TEXTAREA" || placeholder.includes("message")) {
-                message = input.value.trim();
-            }
-        });
-
-        console.log("-> Form data collected:", { name, email, message });
+        const name = contactForm.querySelector('input[type="text"]').value.trim();
+        const email = contactForm.querySelector('input[type="email"]').value.trim();
+        const message = contactForm.querySelector("textarea").value.trim();
 
         if (!name || !email || !message) {
-            alert("Please fill in all fields before sending.");
+            showContactStatus("Please fill in all fields before sending.", "error");
             return;
         }
 
+        if (name.length > 100 || email.length > 254 || message.length > 5000) {
+            showContactStatus("Please shorten your name, email, or message and try again.", "error");
+            return;
+        }
+
+        const submitButton = contactForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.textContent = "Sending...";
+
         try {
-            console.log("-> Saving to Firestore...");
             await addDoc(collection(db, "messages"), {
-                name: name,
-                email: email,
-                message: message,
+                name,
+                email,
+                message,
                 createdAt: serverTimestamp()
             });
 
-            alert("Success! Your message has been sent to HUSSEIN KAMAL.");
+            showContactStatus("Your message was sent. Thank you for contacting Hussein.");
             contactForm.reset();
-
-        } catch (err) {
-            console.error("-> Firestore Save Error:", err);
-            alert("FIREBASE ERROR: " + err.message);
+        } catch (error) {
+            console.error("Could not save contact message:", error.code);
+            showContactStatus("We couldn't send your message right now. Please try again later.", "error");
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Send Message";
         }
     });
 });
+
+function showContactStatus(message, type = "success") {
+    const status = document.getElementById("contactStatus");
+    status.textContent = message;
+    status.dataset.type = type;
+    status.setAttribute("role", type === "error" ? "alert" : "status");
+    status.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+}

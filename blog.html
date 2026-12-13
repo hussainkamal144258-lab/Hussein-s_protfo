@@ -20,8 +20,10 @@
          
         <header class="navbar">
             <img class="logo" src="./img/logo.png" alt="Logo">
-            
-            <nav class="nav-links">
+            <button class="menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation">
+                <span aria-hidden="true">&#9776;</span>
+            </button>
+            <nav class="nav-links" id="primary-navigation">
                 <a href="index.html" class="nav-item">Home</a>
                 <a href="about.html" class="nav-item">About</a>
                 <a href="service.html" class="nav-item">services</a>
@@ -34,21 +36,21 @@
 
      <main class="blog-container">
         <h1 class="blog-title">My Blog</h1>
-        <p class="blog-description">Welcome to my blog! Here, I share my thoughts
-    <div class="blog-card">
-        <h1>life in the camps</h1>
-        <a href="https://husseincoding.blogspot.com/2026/05/life-in-refugee-camps.html">MAHAMA REFUGEE CAMP
-         
-Life in the refugee camp is not easy, but it teaches people strength, patience, and hope. Every day, thousands of refugees wake up early to start their daily activities. Some children go to school, parents look for work, and others help their families at home. Even though the camp may not have everything people need, many families try their best to create a peaceful and happy life.
+        <p class="blog-description">Welcome to my blog! Here, I share my thoughts.</p>
 
-        </a>
-         
-    </div>
-    
-    <p id="no-blogs-msg" class="empty-msg">No blog posts published yet.</p>
-    
-     
-    <div id="blogsContainer" class="blogs-list"></div>
+        <article class="blog-card static-blog-card">
+            <h2>Life in the camps</h2>
+            <p>Life in the refugee camp is not easy, but it teaches people strength, patience, and hope. Every day, thousands of refugees wake up early to start their daily activities. Some children go to school, parents look for work, and others help their families at home. Even though the camp may not have everything people need, many families try their best to create a peaceful and happy life.</p>
+            <div class="blog-card-footer">
+                <a class="read-more-link" href="https://husseincoding.blogspot.com/2026/05/life-in-refugee-camps.html" target="_blank" rel="noopener noreferrer">Read the article</a>
+            </div>
+        </article>
+
+        <section class="published-blogs" aria-labelledby="publishedBlogsTitle">
+            <h2 id="publishedBlogsTitle">More posts</h2>
+            <p id="blogStatus" class="blog-status" role="status" aria-live="polite">Loading blog posts...</p>
+            <div id="blogsContainer" class="blogs-list"></div>
+        </section>
 </main>
         
         <footer class="footer">
@@ -76,38 +78,31 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
-
-document.addEventListener("DOMContentLoaded", () => {
-    loadBlogPosts();
-});
+loadBlogPosts();
 
 async function loadBlogPosts() {
     const container = document.getElementById("blogsContainer");
-    const noMsg = document.getElementById("no-blogs-msg");
+    const status = document.getElementById("blogStatus");
 
     if (!container) return;
 
     try {
         const q = query(collection(db, "blogs"), orderBy("createdAt", "desc"));
         const snapshot = await getDocs(q);
+        container.replaceChildren();
 
         if (snapshot.empty) {
-            if (noMsg) noMsg.style.display = "block";
-            container.innerHTML = "";
+            status.textContent = "No more posts are available yet.";
             return;
         }
 
-        if (noMsg) noMsg.style.display = "none";
-        container.innerHTML = "";
+        status.textContent = "";
 
         snapshot.forEach(doc => {
             const data = doc.data();
-            
-             
-            let formattedDate = "N/A";
-            if (data.createdAt && data.createdAt.seconds) {
-                formattedDate = new Date(data.createdAt.seconds * 1000).toLocaleString();
-            }
+            const formattedDate = data.createdAt?.toDate
+                ? data.createdAt.toDate().toLocaleDateString()
+                : "Date unavailable";
 
             const card = document.createElement("article");
             card.className = "blog-card";
@@ -122,20 +117,18 @@ async function loadBlogPosts() {
 
             const contentElem = document.createElement("p");
             contentElem.className = "blog-content";
-            contentElem.textContent = data.content || "";
+            contentElem.textContent = typeof data.content === "string" ? data.content : "";
 
-            card.appendChild(titleElem);
-            card.appendChild(dateElem);
-            card.appendChild(contentElem);
-
+            card.append(titleElem, dateElem, contentElem);
             container.appendChild(card);
         });
     } catch (err) {
-        console.error("Error loading blog posts:", err);
+        console.error("Error loading blog posts:", err.code);
+        status.textContent = "Blog posts couldn't be loaded right now. Please try again later.";
     }
 }
 </script>
-    
+    <script src="menu.js"></script>
     
 </body>
 </html>

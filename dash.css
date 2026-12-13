@@ -403,3 +403,134 @@ body {
     background-color: var(--red-hover);
     box-shadow: 0 4px 20px var(--red-glow);
 }
+
+.menu-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid var(--red-primary);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-white);
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.blog-admin-list {
+    display: grid;
+    gap: 16px;
+}
+
+.blog-admin-card {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.blog-admin-details {
+    min-width: 0;
+}
+
+.blog-admin-details h3 {
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+}
+
+.blog-admin-date {
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.blog-admin-content {
+    color: var(--text-dark);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.blog-admin-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+.table-action,
+.btn-cancel {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-white);
+    cursor: pointer;
+}
+
+.table-action:hover,
+.btn-cancel:hover {
+    border-color: var(--red-primary);
+}
+
+.table-action.btn-danger {
+    color: #ff7777;
+}
+
+.notification-banner {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1100;
+    max-width: min(420px, calc(100vw - 40px));
+    padding: 14px 18px;
+    border: 1px solid var(--red-primary);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-white);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.notification-banner[data-type="error"] {
+    border-color: #ff7777;
+}
+
+@media (max-width: 760px) {
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 1000;
+        width: min(260px, 85vw);
+        height: 100vh;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+    }
+
+    .sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    .main-content {
+        width: 100%;
+    }
+
+    .topbar {
+        gap: 12px;
+        padding: 0 16px;
+    }
+
+    .topbar .menu-toggle {
+        display: inline-flex;
+    }
+
+    .content-body {
+        padding: 20px 16px;
+    }
+
+    .blog-admin-card {
+        flex-direction: column;
+    }
+}

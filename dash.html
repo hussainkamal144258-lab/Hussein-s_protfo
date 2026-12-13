@@ -19,7 +19,7 @@
     <div class="dashboard-container">
 
          
-        <aside class="sidebar">
+        <aside class="sidebar" id="dashboard-navigation" aria-label="Dashboard navigation">
             <div class="logo">
                  <img class="logo" src="./img/logo.png" alt="Logo"> 
             </div>
@@ -36,12 +36,6 @@
                         <ion-icon name="mail-unread-outline"></ion-icon>
                         <span>Messages</span>
                         <span class="badge" id="badgeMsg">0</span>
-                    </a>
-                </li>
-                <li class="nav-item" data-tab="usersTab">
-                    <a href="#">
-                        <ion-icon name="people-outline"></ion-icon>
-                        <span>Users</span>
                     </a>
                 </li>
                 <li class="nav-item" data-tab="blogTab">
@@ -65,10 +59,9 @@
 
             
             <header class="topbar">
-                <div class="search-box">
-                    <ion-icon name="search-outline"></ion-icon>
-                    <input type="text" placeholder="Search messages, users, or posts...">
-                </div>
+                <button class="menu-toggle" type="button" aria-controls="dashboard-navigation" aria-expanded="false" aria-label="Open navigation">
+                    <span aria-hidden="true">&#9776;</span>
+                </button>
 
                 <div class="user-profile">
                     
@@ -102,16 +95,6 @@
 
                         <div class="card">
                             <div class="card-info">
-                                <span class="card-title">Registered Users</span>
-                                <h3 class="card-value" id="userCount">0</h3>
-                            </div>
-                            <div class="card-icon red-glow">
-                                <ion-icon name="people-outline"></ion-icon>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <div class="card-info">
                                 <span class="card-title">Published Blogs</span>
                                 <h3 class="card-value" id="postCount">0</h3>
                             </div>
@@ -137,11 +120,12 @@
                                     <th>Email</th>
                                     <th>Message</th>
                                     <th>Date</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="messagesTable">
                                 <tr>
-                                    <td colspan="4" class="empty-msg">Loading messages...</td>
+                                    <td colspan="5" class="empty-msg">Loading messages...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -149,34 +133,10 @@
                 </section>
 
                  
-                <section id="usersTab" class="tab-content">
-                    <div class="section-header">
-                        <h2>Registered Users</h2>
-                        <p>Accounts created on your portfolio website</p>
-                    </div>
-
-                    <div class="table-card">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Email Address</th>
-                                    <th>User ID</th>
-                                    <th>Registration Date</th>
-                                </tr>
-                            </thead>
-                            <tbody id="usersTable">
-                                <tr>
-                                    <td colspan="3" class="empty-msg">Loading user list...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
                
                 <section id="blogTab" class="tab-content">
                     <div class="section-header">
-                        <h2>Create New Blog </h2>
+                        <h2 id="blogFormTitle">Create New Blog</h2>
                         <p>Publish articles directly to your portfolio blog page</p>
                     </div>
 
@@ -193,9 +153,17 @@
 
                         <button type="submit" class="btn-submit">
                             <ion-icon name="paper-plane-outline"></ion-icon>
-                            <span>Publish Blog </span>
+                            <span id="blogSubmitText">Publish Blog</span>
                         </button>
+                        <button type="button" id="cancelBlogEdit" class="btn-cancel" hidden>Cancel edit</button>
                     </form>
+
+                    <div class="section-header published-posts-header">
+                        <h3>Published Posts</h3>
+                    </div>
+                    <div id="dashboardBlogs" class="blog-admin-list" aria-live="polite">
+                        <p class="empty-msg">Loading blog posts...</p>
+                    </div>
                 </section>
 
             </div>
@@ -205,5 +173,6 @@
 
     
     <script type="module" src="dash.js"></script>
+    <script src="menu.js"></script>
 </body>
 </html>

@@ -4,8 +4,17 @@ import {
     onAuthStateChanged,
     signOut
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { 
-    getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp
+import {
+    addDoc,
+    collection,
+    deleteDoc,
+    doc,
+    getFirestore,
+    getDocs,
+    orderBy,
+    query,
+    serverTimestamp,
+    updateDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -18,12 +27,13 @@ const firebaseConfig = {
   measurementId: "G-Z2Y7LE7XW5"
 };
 
+const OWNER_UID = "VLQfqWvOzWS8GZr8Od3c0UnyEqr2";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const OWNER_UID = "VLQfqWvOzWS8GZr8Od3c0UnyEqr2";
 let initialized = false;
 let isLoggingOut = false;
+let notificationTimeout;
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -54,8 +64,7 @@ function init() {
     initNavigationTabs();
     initLogout();
     loadMessages();
-    loadUsers();
-    initBlogCreator();
+    initBlogEditor();
 }
 
 function initLogout() {
@@ -77,160 +86,280 @@ function initLogout() {
         }
     });
 }
+
 function initNavigationTabs() {
     const navItems = document.querySelectorAll(".nav-item[data-tab]");
     const tabContents = document.querySelectorAll(".tab-content");
 
-    navItems.forEach(item => {
-        item.addEventListener("click", (e) => {
-            e.preventDefault();
-
-            navItems.forEach(nav => nav.classList.remove("active"));
-            tabContents.forEach(content => content.classList.remove("active"));
+    navItems.forEach((item) => {
+        item.addEventListener("click", (event) => {
+            event.preventDefault();
+            navItems.forEach((nav) => nav.classList.remove("active"));
+            tabContents.forEach((content) => content.classList.remove("active"));
 
             item.classList.add("active");
-            const targetTabId = item.getAttribute("data-tab");
-            const targetSection = document.getElementById(targetTabId);
-
-            if (targetSection) {
-                targetSection.classList.add("active");
-            }
+            document.getElementById(item.dataset.tab)?.classList.add("active");
         });
     });
 }
 
 async function loadMessages() {
     const tableBody = document.getElementById("messagesTable");
-    const msgCountElem = document.getElementById("msgCount");
-    const badgeMsgElem = document.getElementById("badgeMsg");
+    const messageCount = document.getElementById("msgCount");
+    const messageBadge = document.getElementById("badgeMsg");
 
     try {
-        const q = query(collection(db, "messages"), orderBy("createdAt", "desc"));
-        const snapshot = await getDocs(q);
-
-        const count = snapshot.size;
-        if (msgCountElem) msgCountElem.textContent = count;
-        if (badgeMsgElem) badgeMsgElem.textContent = count;
-
-        if (!tableBody) return;
-        tableBody.innerHTML = "";
+        const messagesQuery = query(collection(db, "messages"), orderBy("createdAt", "desc"));
+        const snapshot = await getDocs(messagesQuery);
+        messageCount.textContent = snapshot.size;
+        messageBadge.textContent = snapshot.size;
 
         if (snapshot.empty) {
-            tableBody.innerHTML = `<tr><td colspan="4" class="empty-msg">No messages received yet.</td></tr>`;
+            showTableState(tableBody, "No messages received yet.");
             return;
         }
 
-        snapshot.forEach(doc => {
-            const data = doc.data();
-            const date = data.createdAt ? new Date(data.createdAt.seconds * 1000).toLocaleDateString() : "N/A";
-            tableBody.innerHTML += `
-                <tr>
-                    <td>${escapeHTML(data.name || 'Anonymous')}</td>
-                    <td>${escapeHTML(data.email || 'N/A')}</td>
-                    <td>${escapeHTML(data.message || '')}</td>
-                    <td>${date}</td>
-                </tr>
-            `;
+        const rows = snapshot.docs.map((messageDocument) => {
+            const data = messageDocument.data();
+            const row = document.createElement("tr");
+            row.append(
+                createCell(data.name),
+                createCell(data.email),
+                createCell(data.message),
+                createCell(formatDate(data.createdAt))
+            );
+
+            const actions = document.createElement("td");
+            const deleteButton = createActionButton("Delete", "btn-danger");
+            deleteButton.setAttribute(
+                "aria-label",
+                `Delete message from ${typeof data.name === "string" ? data.name : "visitor"}`
+            );
+            deleteButton.addEventListener("click", () => deleteMessage(messageDocument.id, deleteButton));
+            actions.appendChild(deleteButton);
+            row.appendChild(actions);
+            return row;
         });
-    } catch (err) {
-        console.error("Error loading messages:", err);
-        if (tableBody) tableBody.innerHTML = `<tr><td colspan="4" class="empty-msg">Error loading messages.</td></tr>`;
+
+        tableBody.replaceChildren(...rows);
+    } catch (error) {
+        console.error("Could not load messages:", error.code);
+        showTableState(tableBody, "Messages couldn't be loaded. Please try again later.");
     }
 }
 
-async function loadUsers() {
-    const tableBody = document.getElementById("usersTable");
-    const userCountElem = document.getElementById("userCount");
+async function deleteMessage(messageId, button) {
+    if (!window.confirm("Delete this message? This action can't be undone.")) return;
 
+    button.disabled = true;
     try {
-        const snapshot = await getDocs(collection(db, "users"));
-        if (userCountElem) userCountElem.textContent = snapshot.size;
-
-        if (!tableBody) return;
-        tableBody.innerHTML = "";
-
-        if (snapshot.empty) {
-            tableBody.innerHTML = `<tr><td colspan="3" class="empty-msg">No registered users found.</td></tr>`;
-            return;
-        }
-
-        snapshot.forEach(doc => {
-            const data = doc.data();
-            const date = data.createdAt ? new Date(data.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
-            tableBody.innerHTML += `
-                <tr>
-                    <td>${escapeHTML(data.email || 'N/A')}</td>
-                    <td>${doc.id}</td>
-                    <td>${date}</td>
-                </tr>
-            `;
-        });
-    } catch (err) {
-        console.error("Error loading users:", err);
-        if (tableBody) tableBody.innerHTML = `<tr><td colspan="3" class="empty-msg">Error loading registered users.</td></tr>`;
+        await deleteDoc(doc(db, "messages", messageId));
+        showNotification("Message deleted.");
+        await loadMessages();
+    } catch (error) {
+        console.error("Could not delete message:", error.code);
+        showNotification(getFriendlyErrorMessage(error, "Message deletion"), "error");
+        button.disabled = false;
     }
 }
 
-function initBlogCreator() {
+function initBlogEditor() {
     const blogForm = document.getElementById("blogForm");
-    const postCountElem = document.getElementById("postCount");
+    const blogTitleInput = document.getElementById("blogTitle");
+    const blogContentInput = document.getElementById("blogContent");
+    const submitText = document.getElementById("blogSubmitText");
+    const formTitle = document.getElementById("blogFormTitle");
+    const cancelButton = document.getElementById("cancelBlogEdit");
+    let editingBlogId = null;
 
-    getDocs(collection(db, "blogs")).then(snapshot => {
-        if (postCountElem) postCountElem.textContent = snapshot.size;
-    }).catch(() => {});
+    loadBlogs();
 
-    if (!blogForm) return;
-
-    blogForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        
-        const titleInput = document.getElementById("blogTitle");
-        const contentInput = document.getElementById("blogContent");
-        const submitBtn = blogForm.querySelector('button[type="submit"]');
-
-        const title = titleInput ? titleInput.value.trim() : "";
-        const content = contentInput ? contentInput.value.trim() : "";
+    blogForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = blogTitleInput.value.trim();
+        const content = blogContentInput.value.trim();
+        const submitButton = blogForm.querySelector('button[type="submit"]');
 
         if (!title || !content) {
-            alert("Please fill in both the blog title and content.");
+            showNotification("Please enter a title and post content.", "error");
             return;
         }
 
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = "Publishing...";
-        }
-
+        submitButton.disabled = true;
         try {
-            await addDoc(collection(db, "blogs"), {
-                title: title,
-                content: content,
-                createdAt: serverTimestamp()
-            });
-
-            blogForm.reset();
-            window.location.href = "blog.html";
-        } catch (err) {
-            console.error("Error publishing blog post:", err);
-            alert("Error publishing blog post: " + err.message);
-
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = "Publish Blog";
+            if (editingBlogId) {
+                await updateDoc(doc(db, "blogs", editingBlogId), { title, content });
+                showNotification("Blog post updated.");
+            } else {
+                await addDoc(collection(db, "blogs"), {
+                    title,
+                    content,
+                    createdAt: serverTimestamp()
+                });
+                showNotification("Blog post published.");
             }
+
+            resetEditor();
+            await loadBlogs();
+        } catch (error) {
+            console.error("Could not save blog post:", error.code);
+            showNotification(getFriendlyErrorMessage(error, "Saving the post"), "error");
+        } finally {
+            submitButton.disabled = false;
         }
     });
+
+    cancelButton.addEventListener("click", resetEditor);
+
+    function resetEditor() {
+        editingBlogId = null;
+        blogForm.reset();
+        formTitle.textContent = "Create New Blog";
+        submitText.textContent = "Publish Blog";
+        cancelButton.hidden = true;
+        blogTitleInput.focus();
+    }
+
+    function startEditing(blogId, title, content) {
+        editingBlogId = blogId;
+        blogTitleInput.value = title;
+        blogContentInput.value = content;
+        formTitle.textContent = "Edit Blog Post";
+        submitText.textContent = "Save Changes";
+        cancelButton.hidden = false;
+        blogTitleInput.focus();
+    }
+
+    async function deleteBlog(blogId, button) {
+        if (!window.confirm("Delete this blog post? This action can't be undone.")) return;
+
+        button.disabled = true;
+        try {
+            await deleteDoc(doc(db, "blogs", blogId));
+            if (editingBlogId === blogId) resetEditor();
+            showNotification("Blog post deleted.");
+            await loadBlogs();
+        } catch (error) {
+            console.error("Could not delete blog post:", error.code);
+            showNotification(getFriendlyErrorMessage(error, "Deleting the post"), "error");
+            button.disabled = false;
+        }
+    }
+
+    async function loadBlogs() {
+        const blogList = document.getElementById("dashboardBlogs");
+        const postCount = document.getElementById("postCount");
+
+        try {
+            const blogsQuery = query(collection(db, "blogs"), orderBy("createdAt", "desc"));
+            const snapshot = await getDocs(blogsQuery);
+            postCount.textContent = snapshot.size;
+
+            if (snapshot.empty) {
+                showListState(blogList, "No blog posts published yet.");
+                return;
+            }
+
+            const cards = snapshot.docs.map((blogDocument) => {
+                const data = blogDocument.data();
+                const title = typeof data.title === "string" ? data.title : "Untitled";
+                const content = typeof data.content === "string" ? data.content : "";
+                const card = document.createElement("article");
+                card.className = "blog-admin-card";
+
+                const details = document.createElement("div");
+                details.className = "blog-admin-details";
+                const heading = document.createElement("h3");
+                heading.textContent = title;
+                const date = document.createElement("p");
+                date.className = "blog-admin-date";
+                date.textContent = formatDate(data.createdAt);
+                const excerpt = document.createElement("p");
+                excerpt.className = "blog-admin-content";
+                excerpt.textContent = content;
+                details.append(heading, date, excerpt);
+
+                const actions = document.createElement("div");
+                actions.className = "blog-admin-actions";
+                const editButton = createActionButton("Edit", "btn-secondary");
+                editButton.addEventListener("click", () => startEditing(blogDocument.id, title, content));
+                const deleteButton = createActionButton("Delete", "btn-danger");
+                deleteButton.addEventListener("click", () => deleteBlog(blogDocument.id, deleteButton));
+                actions.append(editButton, deleteButton);
+                card.append(details, actions);
+                return card;
+            });
+
+            blogList.replaceChildren(...cards);
+        } catch (error) {
+            console.error("Could not load blog posts:", error.code);
+            showListState(blogList, "Blog posts couldn't be loaded. Please try again later.");
+        }
+    }
 }
 
-function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, 
-        tag => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            "'": '&#39;',
-            '"': '&quot;'
-        }[tag] || tag)
-    );
+function showTableState(tableBody, message) {
+    const cell = document.createElement("td");
+    cell.className = "empty-msg";
+    cell.colSpan = 5;
+    cell.textContent = message;
+    const row = document.createElement("tr");
+    row.appendChild(cell);
+    tableBody.replaceChildren(row);
 }
 
+function showListState(container, message) {
+    const state = document.createElement("p");
+    state.className = "empty-msg";
+    state.textContent = message;
+    container.replaceChildren(state);
+}
+
+function createCell(value) {
+    const cell = document.createElement("td");
+    cell.textContent = typeof value === "string" ? value : "";
+    return cell;
+}
+
+function createActionButton(label, className) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `table-action ${className}`;
+    button.textContent = label;
+    return button;
+}
+
+function formatDate(timestamp) {
+    if (!timestamp || typeof timestamp.toDate !== "function") return "Date unavailable";
+    return timestamp.toDate().toLocaleDateString();
+}
+
+function getFriendlyErrorMessage(error, action) {
+    if (error.code === "permission-denied") {
+        return "You don't have permission to make that change.";
+    }
+    if (error.code === "unavailable" || error.code === "deadline-exceeded") {
+        return "Firebase is temporarily unavailable. Please try again shortly.";
+    }
+    return `${action} couldn't be completed. Please try again.`;
+}
+
+function showNotification(message, type = "success") {
+    let notification = document.getElementById("notification-banner");
+    if (!notification) {
+        notification = document.createElement("div");
+        notification.id = "notification-banner";
+        notification.className = "notification-banner";
+        document.body.appendChild(notification);
+    }
+
+    window.clearTimeout(notificationTimeout);
+    notification.textContent = message;
+    notification.dataset.type = type;
+    notification.setAttribute("role", type === "error" ? "alert" : "status");
+    notification.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+    notification.hidden = false;
+    notificationTimeout = window.setTimeout(() => {
+        notification.hidden = true;
+    }, 4000);
+}

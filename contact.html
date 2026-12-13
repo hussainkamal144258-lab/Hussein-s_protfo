@@ -17,8 +17,10 @@
     <div class="portfolio-container">
       <header class="navbar">
         <img class="logo" src="./img/logo.png" alt="Logo" />
-
-        <nav class="nav-links">
+        <button class="menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation">
+          <span aria-hidden="true">&#9776;</span>
+        </button>
+        <nav class="nav-links" id="primary-navigation">
           <a href="index.html" class="nav-item">Home</a>
           <a href="about.html" class="nav-item">About</a>
           <a href="service.html" class="nav-item">services</a>
@@ -78,24 +80,6 @@
             </div>
           </div>
 
-          <div class="social-links">
-            <a href="#" class="social-icon"
-              ><img src="./icons/icons8-f-50.png " alt="Social"
-            /></a>
-            <a href="#" class="social-icon"
-              ><img src="./icons/icons8-x-48.png " alt="Social"
-            /></a>
-            <a href="#" class="social-icon"
-              ><img src="./icons/icons8-instagram-logo-48.png" alt="Social"
-            /></a>
-            <a href="#" class="social-icon"
-              ><img src="./icons/icons8-in-48.png " alt="Social"
-            /></a>
-            <a href="#" class="social-icon"
-              ><img src="./icons/icons8-youtube-50.png" alt="Social"
-            /></a>
-          </div>
-
           <div class="build-tagline">
             LET`s BUILD SOMETHING <strong>GREAT</strong>
           </div>
@@ -120,7 +104,7 @@
                 alt="User Icon"
                 class="input-icon"
               />
-              <input type="text" placeholder="Your Name" required />
+              <input type="text" placeholder="Your Name" maxlength="100" required />
             </div>
             <div class="input-group">
               <img
@@ -128,7 +112,7 @@
                 alt="Email Icon"
                 class="input-icon"
               />
-              <input type="email" placeholder="Your Email" required />
+              <input type="email" placeholder="Your Email" maxlength="254" required />
             </div>
             <div class="input-group textarea-group">
               <img
@@ -136,9 +120,10 @@
                 alt="Message Icon"
                 class="input-icon"
               />
-              <textarea placeholder="Your Message" rows="4" required></textarea>
+              <textarea placeholder="Your Message" rows="4" maxlength="5000" required></textarea>
             </div>
             <button type="submit" class="btn-submit">Send Message</button>
+            <p id="contactStatus" role="status" aria-live="polite"></p>
           </form>
         </section>
 
@@ -146,13 +131,6 @@
           <div class="map-viewport">
             <img src="./img/map.png " alt="Map Preview" class="map-image" />
 
-            <div class="map-zoom-controls">
-              <button class="zoom-btn">+</button>
-              <button class="zoom-btn">-</button>
-            </div>
-            <button class="map-locate-btn">
-              <img src="./icons/icons8-location-50.png " alt="Locate" />
-            </button>
           </div>
 
           <div class="map-footer">
@@ -177,5 +155,6 @@
       </footer>
     </div>
     <script type="module" src="contact .js"></script>
+    <script src="menu.js"></script>
   </body>
 </html>
