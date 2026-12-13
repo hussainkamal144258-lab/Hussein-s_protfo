@@ -1,6 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { 
-    getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp 
+    getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -14,22 +19,64 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 const db = getFirestore(app);
+const OWNER_UID = "VLQfqWvOzWS8GZr8Od3c0UnyEqr2";
+let initialized = false;
+let isLoggingOut = false;
 
- 
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-} else {
+onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        if (!isLoggingOut) window.location.replace("login.html");
+        return;
+    }
+
+    if (user.uid !== OWNER_UID) {
+        try {
+            await signOut(auth);
+        } catch (error) {
+            console.error("Could not clear unauthorized dashboard session:", error.code);
+        }
+        window.location.replace("login.html");
+        return;
+    }
+
+    document.body.hidden = false;
+    if (initialized) return;
+    initialized = true;
     init();
-}
+}, (error) => {
+    console.error("Could not verify dashboard access:", error.code);
+    window.location.replace("login.html");
+});
 
 function init() {
     initNavigationTabs();
+    initLogout();
     loadMessages();
     loadUsers();
     initBlogCreator();
 }
 
+function initLogout() {
+    const logoutButton = document.getElementById("logoutButton");
+    if (!logoutButton) return;
+
+    logoutButton.addEventListener("click", async () => {
+        logoutButton.disabled = true;
+        isLoggingOut = true;
+
+        try {
+            await signOut(auth);
+            window.location.replace("index.html");
+        } catch (error) {
+            isLoggingOut = false;
+            console.error("Sign out failed:", error.code);
+            showNotification("We could not log you out. Please try again.", "error");
+            logoutButton.disabled = false;
+        }
+    });
+}
 function initNavigationTabs() {
     const navItems = document.querySelectorAll(".nav-item[data-tab]");
     const tabContents = document.querySelectorAll(".tab-content");

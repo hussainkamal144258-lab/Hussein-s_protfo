@@ -2,12 +2,11 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { 
     getAuth, 
     signInWithEmailAndPassword, 
-    createUserWithEmailAndPassword, 
-    onAuthStateChanged,
+    signOut,
     sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { 
-    getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp 
+    getFirestore, collection, addDoc, getDocs, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -23,23 +22,15 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
+const OWNER_UID = "VLQfqWvOzWS8GZr8Od3c0UnyEqr2";
 
 document.addEventListener("DOMContentLoaded", () => {
     console.log("-> DOM fully loaded and parsed");
 
-    
-    if (window.location.pathname.includes("dash.html")) {
-        protectDashboard();
-    }
-
     initAuthForms();
     initNavigationTabs();
-    loadMessages();
-    loadUsers();
     initBlogCreator();
     initForgotPassword();
-    
 });
 
 function initForgotPassword() {
@@ -65,19 +56,6 @@ function initForgotPassword() {
         } catch (err) {
             console.error("Password Reset Error:", err);
             showNotification("Error: " + err.message, "error");
-        }
-    });
-}
-
-
-function protectDashboard() {
-    console.log("-> Checking dashboard authentication state...");
-    onAuthStateChanged(auth, (user) => {
-        if (!user) {
-            console.log("-> No authenticated user found. Redirecting to login.html...");
-            window.location.href = "login.html";
-        } else {
-            console.log("-> User authenticated:", user.email);
         }
     });
 }
@@ -115,8 +93,18 @@ function initAuthForms() {
 
         try {
             console.log("-> Calling Firebase signInWithEmailAndPassword...");
-            await signInWithEmailAndPassword(auth, email, password);
+            const credential = await signInWithEmailAndPassword(auth, email, password);
             console.log("-> Firebase authentication SUCCESSFUL!");
+
+            if (credential.user.uid !== OWNER_UID) {
+                await signOut(auth);
+                showNotification("This account is not authorized to access the dashboard.", "error");
+                if (loginBtn) {
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = loginBtn.dataset.originalText || "login";
+                }
+                return;
+            }
             
             showNotification("Login successful! Welcome back.", "success");
 
@@ -175,46 +163,6 @@ showNotification(errorMsg, "error");
         console.log("-> Attached click listener directly to .btn-login");
     }
 
-  
-    const signupForm = document.querySelector(".auth-form") || document.querySelector("#signupForm");
-    if (signupForm) {
-        signupForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-
-            const emailInput = signupForm.querySelector('input[type="email"]');
-            const passwordInput = signupForm.querySelector('input[type="password"]');
-            const submitBtn = signupForm.querySelector(".btn-submit") || signupForm.querySelector('button[type="submit"]');
-
-            const email = emailInput ? emailInput.value.trim() : "";
-            const password = passwordInput ? passwordInput.value.trim() : "";
-
-            if (!email || !password) {
-                showNotification("Please fill in all fields.", "error");
-                return;
-            }
-
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.textContent = "Signing up...";
-            }
-
-            try {
-                await createUserWithEmailAndPassword(auth, email, password);
-                showNotification("Account created successfully!", "success");
-                signupForm.reset();
-                setTimeout(() => {
-                    window.location.href = "login.html";
-                }, 1000);
-            } catch (err) {
-                console.error("Signup Error:", err);
-                showNotification("Registration failed: " + err.message, "error");
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = "Sign Up";
-                }
-            }
-        });
-    }
 }
 
 
@@ -238,80 +186,6 @@ function initNavigationTabs() {
             }
         });
     });
-}
-
-
-async function loadMessages() {
-    const tableBody = document.getElementById("messagesTable");
-    const msgCountElem = document.getElementById("msgCount");
-    const badgeMsgElem = document.getElementById("badgeMsg");
-
-    try {
-        const q = query(collection(db, "messages"), orderBy("createdAt", "desc"));
-        const snapshot = await getDocs(q);
-
-        const count = snapshot.size;
-        if (msgCountElem) msgCountElem.textContent = count;
-        if (badgeMsgElem) badgeMsgElem.textContent = count;
-
-        if (!tableBody) return;
-        tableBody.innerHTML = "";
-
-        if (snapshot.empty) {
-            tableBody.innerHTML = `<tr><td colspan="4" class="empty-msg">No messages received yet.</td></tr>`;
-            return;
-        }
-
-        snapshot.forEach(doc => {
-            const data = doc.data();
-            const date = data.createdAt ? new Date(data.createdAt.seconds * 1000).toLocaleDateString() : "N/A";
-            tableBody.innerHTML += `
-                <tr>
-                    <td>${escapeHTML(data.name || 'Anonymous')}</td>
-                    <td>${escapeHTML(data.email || 'N/A')}</td>
-                    <td>${escapeHTML(data.message || '')}</td>
-                    <td>${date}</td>
-                </tr>
-            `;
-        });
-    } catch (err) {
-        console.error("Error loading messages:", err);
-        if (tableBody) tableBody.innerHTML = `<tr><td colspan="4" class="empty-msg">Error loading messages.</td></tr>`;
-    }
-}
-
-
-async function loadUsers() {
-    const tableBody = document.getElementById("usersTable");
-    const userCountElem = document.getElementById("userCount");
-
-    try {
-        const snapshot = await getDocs(collection(db, "users"));
-        if (userCountElem) userCountElem.textContent = snapshot.size;
-
-        if (!tableBody) return;
-        tableBody.innerHTML = "";
-
-        if (snapshot.empty) {
-            tableBody.innerHTML = `<tr><td colspan="3" class="empty-msg">No registered users found.</td></tr>`;
-            return;
-        }
-
-        snapshot.forEach(doc => {
-            const data = doc.data();
-            const date = data.createdAt ? new Date(data.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
-            tableBody.innerHTML += `
-                <tr>
-                    <td>${escapeHTML(data.email || 'N/A')}</td>
-                    <td>${doc.id}</td>
-                    <td>${date}</td>
-                </tr>
-            `;
-        });
-    } catch (err) {
-        console.error("Error loading users:", err);
-        if (tableBody) tableBody.innerHTML = `<tr><td colspan="3" class="empty-msg">Error loading registered users.</td></tr>`;
-    }
 }
 
 
@@ -403,17 +277,4 @@ function showNotification(message, type = "success") {
     setTimeout(() => {
         notif.style.opacity = "0";
     }, 4000);
-}
-
-
-function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, 
-        tag => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            "'": '&#39;',
-            '"': '&quot;'
-        }[tag] || tag)
-    );
 }

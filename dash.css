@@ -119,13 +119,17 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
     color: var(--text-muted);
-    text-decoration: none;
+    text-align: left;
+    background: transparent;
+    border: 0;
     font-size: 14px;
     font-weight: 600;
     padding: 10px 14px;
     border-radius: 8px;
     transition: all 0.25s ease;
+    cursor: pointer;
 }
 
 .btn-exit:hover {
